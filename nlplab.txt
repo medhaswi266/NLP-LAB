@@ -1,0 +1,85 @@
+week-6
+
+import numpy as np
+from tensorflow.keras.models import Sequential
+from tensorflow.keras.layers import Embedding, Dense, Reshape
+from tensorflow.keras.preprocessing.text import Tokenizer
+from tensorflow.keras.preprocessing.sequence import skipgrams
+corpus=["I am learning Advanced Datastructure"]
+tokenizer=Tokenizer()
+tokenizer.fit_on_texts(corpus)
+total_words=len(tokenizer.word_index)+1
+sequence=tokenizer.texts_to_sequences(corpus)[0]
+from tensorflow.keras.utils import to_categorical
+pairs,labels=skipgrams(sequence=sequence,vocabulary_size=total_words,window_size=5,shuffle=False)
+pairs=np.array(pairs)
+labels=np.array(labels)
+labels=to_categorical(labels,num_classes=total_words)
+embedding_dim=100
+model=Sequential()
+model.add(Embedding(input_dim=total_words,output_dim=embedding_dim,input_length=1))
+model.add(Reshape((embedding_dim,)))
+model.add(Dense(units=total_words,activation='softmax'))
+model.compile(optimizer='adam', loss='categorical_crossentropy', metrics=['accuracy'])
+from tensorflow.keras.utils import to_categorical
+model.fit(pairs[:,0],labels, epochs=2,batch_size=10)
+word_embeddings=model.layers[0].get_weights()[0]
+for word,token in tokenizer.word_index.items():
+  print(f"{word}:{word_embeddings[token][:2]}")
+
+
+
+week-8
+
+import numpy as np
+words=["The","cat","sat"]
+tags=["DT","NN","VB"]
+initial_prob={
+    "DT":1.0,
+    "NN":2.0,
+    "VB":3.0
+}
+transition_prob={
+    ("DT","NN"):1.0,
+    ("NN","VB"):2.0
+}
+emission_prob={
+    ("The","DT"):1.0,
+    ("cat","NN"):2.0,
+    ("sat","VB"):3.0
+}
+n_words=len(words)
+n_tags=len(tags)
+viterbi=np.zeros((n_words,n_tags))
+backpointer=np.zeros((n_words,n_tags),dtype=int)
+for i,tag in enumerate(tags):
+    viterbi[i,0]=(initial_prob.get(tag,0)*emission_prob.get((words[0],tag),0))
+    backpointer[i,0]=0
+for t in range(1,n_words):
+    for i ,current in enumerate(tags):
+        maxx_prob=0
+        maxx_state=0
+        for j,previous in enumerate(tags):
+            probability=(viterbi[j,t-1]*transition_prob.get((previous,current),0)*emission_prob.get((words[t],current),0))
+            if(maxx_prob<probability):
+                maxx_prob=probability
+                maxx_state=j
+        viterbi[i,t]=maxx_prob
+        backpointer[i,t]=maxx_state
+final_prob=0
+final_state=0
+for i in range(n_tags):
+    if(viterbi[i,n_words-1]>final_prob):
+        final_prob=viterbi[i,n_words-1]
+        final_state=i
+best=[final_state]
+for t in range(n_words-1,0,-1):
+    final_state=backpointer[final_state,t]
+    best.insert(0,final_state)
+for word,state in zip(words,best):
+    print(f"{word}->{tags[state]}")
+print(viterbi)
+print(final_prob)
+
+    
+        
